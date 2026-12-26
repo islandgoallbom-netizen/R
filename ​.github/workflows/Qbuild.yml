@@ -1,0 +1,43 @@
+name: Build Bong Mod PRX
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Extract archive
+        run: |
+          set -e
+          mkdir -p work/project/the_bong_mod dist
+          unzip -q the_bong_mod.zip -d work/project/the_bong_mod
+          find work/project/the_bong_mod -maxdepth 4 -ls
+
+      - name: Build PRX
+        run: |
+          set -e
+          MAKEFILE_PATH=$(find work/project/the_bong_mod -maxdepth 5 -name "Makefile" | head -n 1)
+          echo "MAKEFILE_PATH=${MAKEFILE_PATH:-NOT_FOUND}"
+          if [ -z "$MAKEFILE_PATH" ]; then
+            echo "No Makefile found inside the_bong_mod.zip"
+            exit 1
+          fi
+          MOD_DIR=$(dirname "$MAKEFILE_PATH")
+          make -C "$MOD_DIR" -j"$(nproc)" || true
+          find work/project/the_bong_mod -type f \( -name "*.prx" -o -name "*.sprx" -o -name "*.elf" \) -exec cp -v {} dist/ \;
+          ls -la dist
+
+      - name: Upload artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bong-mod-build
+          path: dist/
+          if-no-files-found: warn
